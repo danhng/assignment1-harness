@@ -107,14 +107,14 @@ class BM25_Index():
         #         score_dict[doc_i] = doc_i_score
         # top_k = heapq.nlargest(k, score_dict.items(), key=lambda score_dict: (score_dict[1], -1 * score_dict[0]))
         
+        checked_tokens = set()
         for token in tokens: 
-            for doc_id in self.tf_index.get(token, {}).keys():
-                checked_tokens = set()
-                if token not in checked_tokens: 
+            if token not in checked_tokens: 
+                for doc_id in self.tf_index.get(token, {}).keys():
                     tf_score_token = self._tf(token, doc_id)
                     if tf_score_token != 0:
                         score_dict[doc_id] = score_dict.get(doc_id, 0) + tf_score_token
-                    checked_tokens.add(token)
+                checked_tokens.add(token)
         top_k = heapq.nlargest(k, score_dict.items(), key=lambda score_dict: (score_dict[1], -1 * score_dict[0]))
         return top_k
         
