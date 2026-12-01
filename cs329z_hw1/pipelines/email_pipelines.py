@@ -21,6 +21,14 @@ with open('cs329z_hw1/pipelines/prompt_system_email_priority_prompt.md') as fp:
   prompt_email_priority = fp.read()
 with open('cs329z_hw1/pipelines/prompt_system_email_qa.md') as fp:
   PROMPT_SYSTEM_EMAIL_QA = fp.read()
+  
+EMAIL_QA_STATUS_SUCCESS = "1"
+EMAIL_QA_STATUS_NEXT_QUERY = "0"
+EMAIL_QA_STATUS_FAILED = "-1"
+
+EMAIL_QA_MAX_HOP = 3
+EMAIL_QA_TOP_K = 5
+EMAIL_QA_DEFAULT_RETURN =  {"answer":None, "support": []}
 
 
 def check_contract(reply): 
@@ -112,7 +120,7 @@ def run_daily_digest(emails: list[Email], lm: LMCallable) -> str:
     print(template)
     return template
   
-def run_email_qa(question: str, index: BM25_Index, k, archive):
+def _run_email_qa_internal(question: str,  index: BM25_Index, archive, max_hop = 3, k = 5):
     """Problem (email_qa).
 
     Answer ``question`` from the email archive. ``search(query, k)`` returns
@@ -135,12 +143,71 @@ def run_email_qa(question: str, index: BM25_Index, k, archive):
     # Step 1. run bm25 on question. 
     with open('cs329z_hw1/pipelines/prompt_user_email_qa.txt') as fp:
       prompt_email_qa = fp.read()
-    index_results = index.search(question, k)
-    emails = [archive[result[0]] for result in index_results]
     
-    prompt_email_qa = prompt_email_qa.replace("{question}", question)
-    prompt_email_qa = prompt_email_qa.replace("{emails}", json.dumps(emails))
-    response = _lm_simple(PROMPT_SYSTEM_EMAIL_QA, prompt_email_qa, lm)
-    logger.info(response)
-    return response
+    next_query = question
+    
+    for i in range(max_hop): 
+      index_results = index.search(next_query, k)
+      emails = [archive[result[0]] for result in index_results]
+      prompt_user_new = prompt_email_qa
+      prompt_user_new = prompt_user_new.replace("{question}", question)
+      prompt_user_new = prompt_user_new.replace("{emails}", json.dumps(emails))
+      response = _lm_simple(PROMPT_SYSTEM_EMAIL_QA, prompt_user_new, lm)
+      try:
+        data = json.loads(response)
+        if data["status"] == EMAIL_QA_STATUS_SUCCESS:
+          return {"answer":data["answer"], "support":data["support"]}  
+        if data["status"] == EMAIL_QA_STATUS_FAILED:
+          return {"answer":None}  
+        if data["status"] == EMAIL_QA_STATUS_NEXT_QUERY:
+          next_query = data["next_query"]
+      except (KeyError, json.JSONDecodeError):
+        return EMAIL_QA_DEFAULT_RETURN   
+    return EMAIL_QA_DEFAULT_RETURN
   
+
+
+def run_email_qa(
+    question: str,
+    search: Callable[[str, int], list[Email]],
+    lm: LMCallable,
+) -> dict:
+    """Problem (email_qa).
+
+    Answer ``question`` from the email archive. ``search(query, k)`` returns
+    the top-k emails for a query (the tests build it from YOUR BM25 index;
+    you choose k). Return {"answer": str | None, "support": list[str]};
+    ``answer`` is None when no answer was found.
+
+    Rules the tests check:
+    * ``search`` is called at most 3 times per question (the hop budget),
+      whatever the model replies.
+    * ``support`` is a list of email ids, each the id of an email that
+      ``search`` returned during this call. It may be empty.
+    * The function does not raise when ``search`` returns no emails or the
+      model's reply follows no format.
+    * Live (tests/fixtures/email_qa.json): at least 70% of the answers
+      contain an accepted answer, and the ``support`` of every correct
+      answer includes at least one gold email.
+    """
+ # Step 1. run bm25 on question. 
+    with open('cs329z_hw1/pipelines/prompt_user_email_qa.txt') as fp:
+      prompt_email_qa = fp.read()
+    next_query = question
+    for i in range(EMAIL_QA_MAX_HOP): 
+      index_results = search(next_query, EMAIL_QA_TOP_K)
+      prompt_user_new = prompt_email_qa
+      prompt_user_new = prompt_user_new.replace("{question}", question)
+      prompt_user_new = prompt_user_new.replace("{emails}", json.dumps(index_results))
+      response = lm([{"role": "system", "content": PROMPT_SYSTEM_EMAIL_QA}, {"role": "user", "content": prompt_user_new}])
+      try:
+        data = json.loads(response)
+        if data["status"] == EMAIL_QA_STATUS_SUCCESS:
+          return {"answer":data["answer"], "support":data["support"]}  
+        if data["status"] == EMAIL_QA_STATUS_FAILED:
+          return {"answer":None}  
+        if data["status"] == EMAIL_QA_STATUS_NEXT_QUERY:
+          next_query = data["next_query"]
+      except (KeyError, json.JSONDecodeError):
+        return EMAIL_QA_DEFAULT_RETURN   
+    return EMAIL_QA_DEFAULT_RETURN

@@ -3,7 +3,7 @@ import logging
 
 from cs329z_hw1.data import email_text, load_emails
 from cs329z_hw1.llm import LM
-from cs329z_hw1.pipelines.email_pipelines import run_priority, run_daily_digest, run_email_qa
+from cs329z_hw1.pipelines.email_pipelines import _run_email_qa_internal, run_priority, run_daily_digest, run_email_qa
 from cs329z_hw1.types import Email
 from cs329z_hw1.pipelines.bm25 import BM25_Index
 from cs329z_hw1.tokenizer import tokenize
@@ -23,7 +23,9 @@ if __name__ == '__main__':
     archive = load_emails()
     emails = [json.dumps(email) for email in archive]
     index.add_doc(emails)
-    run_email_qa("Where is Tobias Hallqvist staying during the Project Thistledown plant visit on June 12?", index, 5, emails)
+    question_2_hop = "Weather tomorrow in Hanoi Vietnam"
+    answer = _run_email_qa_internal(question_2_hop, index, emails, max_hop=3, k=5)
+    logger.info(answer)
     # run_email_qa("Where is Tobias Hallqvist staying during the Project Thistledown plant visit on June 12?", index, 3, emails)
     
     

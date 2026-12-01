@@ -144,7 +144,7 @@ def run_email_qa(
       contain an accepted answer, and the ``support`` of every correct
       answer includes at least one gold email.
     """
-    raise NotImplementedError
+    return email_pipelines.run_email_qa(question, search, lm)
 
 
 # ======================================================================
