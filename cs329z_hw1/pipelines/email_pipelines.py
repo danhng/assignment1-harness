@@ -1,20 +1,27 @@
 import json
 import logging
+from typing import Callable
+from cs329z_hw1.data import email_text, load_emails
 from cs329z_hw1.llm import LM
+from cs329z_hw1.pipelines.bm25 import BM25_Index
 from cs329z_hw1.types import Email, LMCallable
+from cs329z_hw1.tokenizer import tokenize
 lm = LM() # the model we grade with
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger('main')
 
 VALID_CATEGORIES = {"urgent", "normal", "ignore"}
 
-with open('cs329z_hw1/pipelines/prompt_template_email_urgent_summary.md') as fp:
+with open('cs329z_hw1/pipelines/prompt_system_email_urgent_summary.md') as fp:
   prompt_summary_urgent = fp.read()
-with open('cs329z_hw1/pipelines/prompt_template_email_normal_summary.md') as fp:
+with open('cs329z_hw1/pipelines/prompt_system_email_normal_summary.md') as fp:
   prompt_summary_normal = fp.read()
-with open('cs329z_hw1/pipelines/prompt_template_email_priority_prompt.md') as fp:
+with open('cs329z_hw1/pipelines/prompt_system_email_priority_prompt.md') as fp:
   prompt_email_priority = fp.read()
+with open('cs329z_hw1/pipelines/prompt_system_email_qa.md') as fp:
+  PROMPT_SYSTEM_EMAIL_QA = fp.read()
+
 
 def check_contract(reply): 
   default_return = {"category":"unknown", "reason":"incorrect lm reply"}  
@@ -104,3 +111,36 @@ def run_daily_digest(emails: list[Email], lm: LMCallable) -> str:
     
     print(template)
     return template
+  
+def run_email_qa(question: str, index: BM25_Index, k, archive):
+    """Problem (email_qa).
+
+    Answer ``question`` from the email archive. ``search(query, k)`` returns
+    the top-k emails for a query (the tests build it from YOUR BM25 index;
+    you choose k). Return {"answer": str | None, "support": list[str]};
+    ``answer`` is None when no answer was found.
+
+    Rules the tests check:
+    * ``search`` is called at most 3 times per question (the hop budget),
+      whatever the model replies.
+    * ``support`` is a list of email ids, each the id of an email that
+      ``search`` returned during this call. It may be empty.
+    * The function does not raise when ``search`` returns no emails or the
+      model's reply follows no format.
+    * Live (tests/fixtures/email_qa.json): at least 70% of the answers
+      contain an accepted answer, and the ``support`` of every correct
+      answer includes at least one gold email.
+    """
+    
+    # Step 1. run bm25 on question. 
+    with open('cs329z_hw1/pipelines/prompt_user_email_qa.txt') as fp:
+      prompt_email_qa = fp.read()
+    index_results = index.search(question, k)
+    emails = [archive[result[0]] for result in index_results]
+    
+    prompt_email_qa = prompt_email_qa.replace("{question}", question)
+    prompt_email_qa = prompt_email_qa.replace("{emails}", json.dumps(emails))
+    response = _lm_simple(PROMPT_SYSTEM_EMAIL_QA, prompt_email_qa, lm)
+    logger.info(response)
+    return response
+  
