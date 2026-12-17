@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Optional
 
+from cs329z_hw1.agent.toolregistry import ToolRegistry
 from cs329z_hw1.types import (
     AgentConfig,
     DocWindow,
@@ -176,7 +177,7 @@ def run_tool_registry(tools: list[ToolSpec]) -> Any:
       ``fn(**args)``: status "ok", ``content == str(return value)``.
     * The registry keeps working after any of these outcomes.
     """
-    raise NotImplementedError
+    return ToolRegistry(tools)
 
 
 def run_render_tools(schemas: list[dict]) -> str:
