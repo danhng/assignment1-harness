@@ -29,7 +29,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Optional
 
-from cs329z_hw1.agent.toolregistry import ToolRegistry
+from cs329z_hw1.agent.tool_registry import ToolRegistry
 from cs329z_hw1.types import (
     AgentConfig,
     DocWindow,
