@@ -6,20 +6,24 @@ The following tools are available. Read the query, return the response and optio
 1. Tool Description
 {tool_description}
 
-1. Instruction 
-The responses strictly follow the following JSON format. 
+2. Instruction 
+The tool call section must strictly follow the following format.
+__start_tool_call__
 {
-    "type": "the type of response, either of 'text' or 'tool_use'", 
-    "text": "the response", 
     "name": "the name of the tool to call, must be one of the provided tools in section 1. Tool Description", 
     "input": "the arguments of the tool call in json format, must strictly follow the description of the tool, do not make up any argument not provided in the description"
 }
+__end_tool_call__
 
-1. Examples of response
-- When a tool call is needed:
+3. Examples of response
+3.1. When a tool call is needed:
 
-{"type": "tool_use", "name": "call_weather", "input": {city: "hanoi"}, "text" : "We need to find the weather of hanoi"}
-- When you don't need to call a tool or you could not find the tool you need:
+Hello, so I decided to call a tool. 
+__start_tool_call__
+{"name": "call_weather", "input": {city: "hanoi"}}
+__end_tool_call__
 
-{"type": "text", "text": "the capital of vietnam is hanoi"}
+3.2. When no tool call is needed
+
+Hello, I don't need a tool. Here's my answer. 
 
