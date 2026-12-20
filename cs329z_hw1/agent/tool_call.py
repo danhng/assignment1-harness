@@ -21,7 +21,7 @@ class ToolProtocol():
         tool_description = json.dumps(schemas)
         prompt = prompt_system_tool_call.replace("{tool_description}", tool_description)
         return prompt
-
+        
     """
     Returns the reply’s text (the
     reply with the call removed and surrounding whitespace stripped) and its tool_call
@@ -38,51 +38,39 @@ class ToolProtocol():
             # if not tool_call_detected: 
                 # return ParsedResponse(response, None, None)
             tool_call_raw_list = list()
-            tool_call_pattern = r""+TOOL_CALL_START_MARKER+"(.*?)"+TOOL_CALL_END_MARKER
-            for m in re.finditer(tool_call_pattern, response, re.DOTALL):
-                print(m.start(), m.end(), repr(m.group(1)))
-                tool_call_raw_list.append((m.start(), m.end(), m.group(1)))
-            has_tool_call = response.find(TOOL_CALL_START_MARKER) >= 0
+            # tool_call_pattern = r""+TOOL_CALL_START_MARKER+"(.*?)"+TOOL_CALL_END_MARKER
+            seek_idx = 0
+            text_idxs = list()
             
-            if (len(tool_call_raw_list) == 0): 
-                if has_tool_call: 
-                    return ParsedResponse(response, None, "End tool call marker not found. perhaps the response's cut off?")
-                return ParsedResponse(response, None, None) # normal text will no tool call
-            if (len(tool_call_raw_list) > 1): 
-                return ParsedResponse(response, None, f"The number tool calls exceed 1. Got: {len(tool_call_raw_list)}")
-            
-            # iterate through the list to construct the response
-            # text_idx = list()
-            first_idx = 0
-            text_final = ""
-            for match in tool_call_raw_list: 
-                # text_idx.append((first_idx, match[0]))
-                text_final += response[first_idx:match[0]]
-                first_idx = match[1] + 1
-            if first_idx < len(response) - 1 :
-                # text_idx.append((first_idx, len(response) - 1)) # last pair after last markers
-                text_final += response[first_idx:len(response) - 1]
-            
-            #parse the json tool call 
-            tool_call_dict = json.loads(tool_call_raw_list[0][2])
-            return ParsedResponse(text_final.strip(), ToolCall(tool_call_dict[TOOL_CALL_KEY_TOOL_NAME], tool_call_dict[TOOL_CALL_KEY_TOOL_ARGS]), None)
+            #loop while still found next search begin marker
+            while seek_idx != -1 and seek_idx < len(response):
+                start_begin_marker_idx = response.find(TOOL_CALL_START_MARKER, seek_idx)
+                #stop if no more begin marker is found
+                if start_begin_marker_idx == -1:
+                    text_idxs.append((seek_idx, len(response))) # if not found begin marker then flush text idx as the end of response
+                    break
+                text_idxs.append((seek_idx, start_begin_marker_idx)) # add the text before <start marker>
+                
+                #find the next tool call in json (this also handles the nested tool call string inside args)
+                tool_call_next, tool_call_end_idx = json.JSONDecoder().raw_decode(response, idx=start_begin_marker_idx+len(TOOL_CALL_START_MARKER))
+                tool_call_raw_list.append(tool_call_next)
+                
+                # advance to the next index (after <end>)
+                seek_idx = response.find(TOOL_CALL_END_MARKER, tool_call_end_idx) + len(TOOL_CALL_END_MARKER)
 
-            # for idx in text_idx:
-                # text_final += response[idx[0]:idx[1]]
+            # more than 1 tool call -> error
+            if (len(tool_call_raw_list) > 1): 
+                return ParsedResponse(response, None, f"The number tool calls exceed 1. Got: {len(tool_call_raw_list)}")  
+            # no tool call -> just return the text
+            if (len(tool_call_raw_list) == 0): 
+                return ParsedResponse(response, None, None)  
             
-            # todo for loop that get tool calls
-            # tool_call_raw = json.JSONDecoder.raw_decode()
-            # response = json.loads(text)
-            # type = response["type"]
-            # if type == TOOL_CALL_TYPE_TEXT: 
-            #     return ParsedResponse(response[TOOL_CALL_KEY_TEXT], None, "No tool call is returned")
-            # if type == TOOL_CALL_TYPE_TOOL_USE: 
-            #     args = json.loads(response[TOOL_CALL_KEY_TOOL_ARGS])
-            #     name = response[TOOL_CALL_KEY_TOOL_NAME]
-            #     return ParsedResponse(response[TOOL_CALL_KEY_TEXT], ToolCall(name, args))
-            # return ParsedResponse(response[TOOL_CALL_KEY_TEXT], None, f"Reply parse error, invalid type: {type}")
-            #1. get the "text" key
-            #2. feed the name and input to ToolCall if type if "tool_use"
+            # join the text
+            text_stripped_array = [response[text_idx_pair[0]:text_idx_pair[1]].strip() for text_idx_pair in text_idxs]        
+            text_final = " ".join(text_stripped_array)
+            #parse the json tool call 
+            tool_call_dict = tool_call_raw_list[0]
+            return ParsedResponse(text_final, ToolCall(tool_call_dict[TOOL_CALL_KEY_TOOL_NAME], tool_call_dict[TOOL_CALL_KEY_TOOL_ARGS]), None)
         except Exception as e:
             return ParsedResponse(response, None, str(e))
 

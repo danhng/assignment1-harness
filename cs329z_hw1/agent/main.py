@@ -13,8 +13,11 @@ lm = LM() # the model we grade with
 
 
 if __name__ == '__main__':
+    # test_reply = "Hello how are you __start_tool_call__{\"name\": \"thanh\", \"input\":{\"a\": 1}}__end_tool_call__"
     test_reply = "Hello how are you __start_tool_call__{\"name\": \"thanh\", \"input\":{\"a\": 1}}__end_tool_call__ This is part 2 __start_tool_call__{\"name\": \"thanh\", \"input\":{\"a\": 1}}__end_tool_call__"
-    response = ToolProtocol.run_parse_response(test_reply)
+    # test_reply = "abc__start_tool_call__{\"name\": \"thanh\", \"input\":{\"a\": 1}}__end_tool_call__"
+    # print(json.JSONDecoder().raw_decode(test_reply, idx=3))
+    response = ToolProtocol.run_parse_response_2(test_reply)
     print(response)
     
 
