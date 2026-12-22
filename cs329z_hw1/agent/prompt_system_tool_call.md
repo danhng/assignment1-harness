@@ -8,20 +8,15 @@ The following tools are available. Read the query, return the response and optio
 
 2. Instruction 
 The tool call section must strictly follow the following format.
-__start_tool_call__
-{
-    "name": "the name of the tool to call, must be one of the provided tools in section 1. Tool Description", 
-    "input": "the arguments of the tool call in json format, must strictly follow the description of the tool, do not make up any argument not provided in the description"
-}
-__end_tool_call__
+__start_tool_call__{
+"name": "the name of the tool to call, must be one of the provided tools in section 1. Tool Description", "input": "the arguments of the tool call in json format, must strictly follow the description of the tool, do not make up any argument not provided in the description"
+}__end_tool_call__
 
 3. Examples of response
 3.1. When a tool call is needed:
 
 Hello, so I decided to call a tool. 
-__start_tool_call__
-{"name": "call_weather", "input": {city: "hanoi"}}
-__end_tool_call__
+__start_tool_call__{"name": "call_weather", "input": {"city": "hanoi"}}__end_tool_call__
 
 3.2. When no tool call is needed
 

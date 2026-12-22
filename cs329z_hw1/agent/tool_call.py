@@ -52,7 +52,7 @@ class ToolProtocol():
                 text_idxs.append((seek_idx, start_begin_marker_idx)) # add the text before <start marker>
                 
                 #find the next tool call in json (this also handles the nested tool call string inside args)
-                tool_call_next, tool_call_end_idx = json.JSONDecoder().raw_decode(response, idx=start_begin_marker_idx+len(TOOL_CALL_START_MARKER))
+                tool_call_next, tool_call_end_idx = json.JSONDecoder().raw_decode(response, idx=response.find("{", start_begin_marker_idx+len(TOOL_CALL_START_MARKER)))
                 tool_call_raw_list.append(tool_call_next)
                 
                 # advance to the next index (after <end>)
